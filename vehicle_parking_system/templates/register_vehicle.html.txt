@@ -1,0 +1,15 @@
+<!-- templates/register_vehicle.html -->
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Register Vehicle</title>
+</head>
+<body>
+    <h1>Register Your Vehicle</h1>
+    <form method="POST">
+        Vehicle Number: <input type="text" name="vehicle_number" required><br><br>
+        <input type="submit" value="Register">
+    </form>
+    <a href="{{ url_for('user_dashboard') }}">Back to Dashboard</a>
+</body>
+</html>

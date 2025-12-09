@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Book Parking Slot</title>
+</head>
+<body>
+  <h2>Book a Slot</h2>
+  <form method="POST">
+    <label for="lot">Select Lot:</label>
+    <select name="lot_id" id="lot">
+      {% for lot in lots %}
+        <option value="{{ lot.id }}">{{ lot.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Book Slot</button>
+  </form>
+  <br>
+  <a href="{{ url_for('user_dashboard') }}">Back to Dashboard</a>
+</body>
+</html>

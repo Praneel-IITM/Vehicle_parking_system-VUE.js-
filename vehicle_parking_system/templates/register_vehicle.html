@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Register Vehicle</title>
+</head>
+<body>
+    <h2>Register Vehicle</h2>
+    <form method="POST">
+        <label>Vehicle Number:</label><br>
+        <input type="text" name="vehicle_number" required><br><br>
+
+        <label>Vehicle Type:</label><br>
+        <select name="vehicle_type" required>
+            <option value="Car">Car</option>
+            <option value="Bike">Bike</option>
+            <option value="Truck">Truck</option>
+        </select><br><br>
+
+        <input type="submit" value="Register">
+    </form>
+
+    <p><a href="{{ url_for('main.user_dashboard') }}">Back to Dashboard</a></p>
+</body>
+</html>

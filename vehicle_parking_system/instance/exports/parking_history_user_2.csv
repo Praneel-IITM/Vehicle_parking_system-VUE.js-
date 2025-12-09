@@ -1,0 +1,7 @@
+reservation_id,lot_id,lot_name,spot_id,spot_number,parking_timestamp,leaving_timestamp,parking_cost
+1,1,Lot A - Main Street,1,1,2025-11-29T20:16:20.556112,2025-11-29T20:31:41.276103,50.0
+2,2,Lot B - Park Avenue,6,1,2025-11-29T20:32:02.333201,2025-11-29T20:32:10.791043,40.0
+3,2,Lot B - Park Avenue,6,1,2025-11-29T20:34:36.761901,2025-11-29T20:34:51.589550,40.0
+4,2,Lot B - Park Avenue,6,1,2025-11-29T20:37:25.329381,2025-11-29T20:37:41.104951,40.0
+5,2,Lot B - Park Avenue,6,1,2025-11-29T20:39:41.017675,2025-11-29T20:39:58.623154,40.0
+6,2,Lot B - Park Avenue,6,1,2025-11-29T20:40:09.650651,,0.0

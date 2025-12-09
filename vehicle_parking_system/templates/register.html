@@ -1,0 +1,12 @@
+<h1>Register</h1>
+<form method="POST">
+    Username: <input type="text" name="username"><br>
+    Password: <input type="password" name="password"><br>
+    Role: 
+    <select name="role">
+        <option value="user">User</option>
+        <option value="admin">Admin</option>
+    </select><br>
+    <input type="submit" value="Register">
+</form>
+<a href="{{ url_for('login') }}">Login</a>

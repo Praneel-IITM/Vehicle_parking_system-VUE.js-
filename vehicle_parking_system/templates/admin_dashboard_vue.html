@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Admin Dashboard (Vue) - E-Parking Automation System</title>
+
+  <!-- Bootstrap -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  />
+
+  <!-- Vue 3 + Axios + Chart.js -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      background: #f3f6fb;
+    }
+    .card-lot {
+      border-radius: 1rem;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card-lot:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 18px rgba(0,0,0,0.12);
+    }
+    .badge-pin {
+      background: #6c757d;
+    }
+    .badge-available {
+      background: #198754;
+    }
+    .badge-occupied {
+      background: #dc3545;
+    }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark px-4">
+  <a class="navbar-brand fw-bold" href="#">E-Parking - Admin (Vue)</a>
+  <div>
+    <a href="{{ url_for('main.admin_dashboard') }}" class="btn btn-outline-light btn-sm me-2">
+      Classic Admin View
+    </a>
+    <a href="{{ url_for('main.logout') }}" class="btn btn-outline-light btn-sm">
+      Logout
+    </a>
+  </div>
+</nav>
+
+<div id="admin-app" class="container my-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h3 class="mb-0">Parking Lots Management</h3>
+      <small class="text-muted">Vue.js + Flask API + Redis + Celery</small>
+    </div>
+    <button class="btn btn-primary btn-sm" @click="openCreateModal">
+      ➕ Add New Lot
+    </button>
+  </div>
+
+  <!-- Alerts -->
+  <div v-if="error" class="alert alert-danger alert-dismissible fade show" role="alert">
+    [[ error ]]
+    <button type="button" class="btn-close" @click="error = null"></button>
+  </div>
+  <div v-if="info" class="alert alert-success alert-dismissible fade show" role="alert">
+    [[ info ]]
+    <button type="button" class="btn-close" @click="info = null"></button>
+  </div>
+
+  <!-- Lots Grid -->
+  <div class="d-flex justify-content-between align-items-center my-2">
+    <h5 class="mb-0">All Parking Lots</h5>
+    <button class="btn btn-outline-secondary btn-sm" @click="refreshLotsAndChart" :disabled="loading">
+      🔄 Refresh Lots
+    </button>
+  </div>
+
+  <div v-if="loading" class="text-center my-4">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="mt-2 text-muted">Loading lots...</p>
+  </div>
+
+  <div v-else>
+    <div v-if="lots.length === 0" class="alert alert-warning">
+      No lots configured yet. Click <b>“Add New Lot”</b> to create one.
+    </div>
+
+    <div class="row">
+      <div class="col-md-4 mb-3" v-for="lot in lots" :key="lot.id">
+        <div class="card card-lot border-0">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <h5 class="card-title mb-0">[[ lot.name ]]</h5>
+              <span class="badge badge-pin">
+                PIN: [[ lot.pin_code ]]
+              </span>
+            </div>
+            <p class="text-muted mb-1">[[ lot.location ]]</p>
+            <p class="mb-1">
+              <strong>₹[[ lot.price ]]</strong> / hour
+            </p>
+            <p class="mb-1">
+              Total Spots:
+              <span class="badge bg-secondary">[[ lot.total_spots ]]</span>
+            </p>
+            <p class="mb-2">
+              Available:
+              <span class="badge badge-available">[[ lot.available_spots ]]</span>
+              &nbsp; Occupied:
+              <span class="badge badge-occupied">[[ lot.total_spots - lot.available_spots ]]</span>
+            </p>
+            <div class="d-flex justify-content-end mt-2">
+              <button class="btn btn-sm btn-outline-primary me-2" @click="openEditModal(lot)">
+                ✏ Edit
+              </button>
+              <button class="btn btn-sm btn-outline-danger" @click="deleteLot(lot)">
+                🗑 Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <hr class="my-4" />
+
+  <!-- Registered users table -->
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="mb-0">Registered Users</h5>
+    <button class="btn btn-outline-secondary btn-sm" @click="loadUsers">
+      🔄 Refresh Users
+    </button>
+  </div>
+  <table class="table table-striped table-sm" v-if="users.length">
+    <thead class="table-light">
+      <tr>
+        <th>ID</th>
+        <th>Username</th>
+        <th>Role</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-for="u in users" :key="u.id">
+        <td>[[ u.id ]]</td>
+        <td>[[ u.username ]]</td>
+        <td>
+          <span class="badge" :class="u.role === 'admin' ? 'bg-primary' : 'bg-secondary'">
+            [[ u.role ]]
+          </span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p v-else class="text-muted">No users found.</p>
+
+  <hr class="my-4" />
+
+  <!-- Summary chart -->
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h5 class="mb-0">Parking Lots Summary</h5>
+    <button class="btn btn-outline-secondary btn-sm" @click="loadChart">
+      🔄 Refresh Chart
+    </button>
+  </div>
+  <small class="text-muted d-block mb-2">
+    Shows total spots vs occupied spots for each parking lot.
+  </small>
+  <canvas id="lotsChart" height="100"></canvas>
+
+  <!-- Modal for Create/Edit Lot -->
+  <div class="modal fade" id="lotModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form @submit.prevent="saveLot">
+          <div class="modal-header">
+            <h5 class="modal-title">
+              <span v-if="isEditing">Edit Parking Lot</span>
+              <span v-else>Add New Parking Lot</span>
+            </h5>
+
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"
+                    @click="resetForm"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-2">
+              <label class="form-label">Name</label>
+              <input type="text" class="form-control" v-model="form.name" required />
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Location</label>
+              <input type="text" class="form-control" v-model="form.location" required />
+            </div>
+            <div class="mb-2">
+              <label class="form-label">PIN Code</label>
+              <input type="text" class="form-control" v-model="form.pin_code" required />
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Price per hour (₹)</label>
+              <input type="number" step="0.01" class="form-control" v-model="form.price" required />
+            </div>
+            <div class="mb-2">
+              <label class="form-label">Number of Spots</label>
+              <input type="number" min="1" class="form-control" v-model="form.spot_count" required />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"
+                    @click="resetForm">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary">
+              [[ isEditing ? 'Save Changes' : 'Create Lot' ]]
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+const { createApp } = Vue;
+
+createApp({
+  delimiters: ['[[', ']]'],   // avoid conflict with Jinja
+  data() {
+    return {
+      lots: [],
+      users: [],
+      loading: false,
+      error: null,
+      info: null,
+      isEditing: false,
+      form: {
+        id: null,
+        name: "",
+        location: "",
+        pin_code: "",
+        price: "",
+        spot_count: "",
+      },
+      modalInstance: null,
+      // chart data
+      chartLabels: [],
+      chartOccupied: [],
+      chartTotal: [],
+      chartInstance: null,
+    };
+  },
+  methods: {
+    async loadLots() {
+      this.loading = true;
+      this.error = null;
+      try {
+        const resp = await axios.get("{{ url_for('main.get_lot_status') }}");
+        this.lots = resp.data;
+      } catch (err) {
+        console.error(err);
+        this.error = "Failed to load lots from server.";
+      } finally {
+        this.loading = false;
+      }
+    },
+    async loadUsers() {
+      try {
+        const resp = await axios.get("{{ url_for('main.api_admin_users') }}");
+        // backend returns a plain list, not { users: [...] }
+        this.users = resp.data || [];
+      } catch (err) {
+        console.error(err);
+        this.error = "Failed to load users.";
+      }
+    },
+    async loadChart() {
+      try {
+        const resp = await axios.get("{{ url_for('main.chart_data') }}");
+        this.chartLabels = resp.data.labels || [];
+        this.chartOccupied = resp.data.occupied || [];
+        this.chartTotal = resp.data.total || [];
+        this.renderChart();
+      } catch (err) {
+        console.error(err);
+        this.error = "Failed to load chart data.";
+      }
+    },
+    renderChart() {
+      const ctx = document.getElementById("lotsChart").getContext("2d");
+      if (this.chartInstance) {
+        this.chartInstance.destroy();
+      }
+      this.chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: this.chartLabels,
+          datasets: [
+            {
+              label: "Occupied Spots",
+              data: this.chartOccupied,
+              backgroundColor: "rgba(255,99,132,0.6)",
+              borderColor: "rgba(255,99,132,1)",
+              borderWidth: 1,
+            },
+            {
+              label: "Total Spots",
+              data: this.chartTotal,
+              backgroundColor: "rgba(54,162,235,0.6)",
+              borderColor: "rgba(54,162,235,1)",
+              borderWidth: 1,
+            },
+          ],
+        },
+        options: {
+          scales: {
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: "Number of Spots" },
+            },
+            x: {
+              title: { display: true, text: "Parking Lot" },
+            },
+          },
+        },
+      });
+    },
+    refreshLotsAndChart() {
+      this.loadLots();
+      this.loadChart();
+    },
+    openCreateModal() {
+      this.isEditing = false;
+      this.resetForm();
+      this.modalInstance.show();
+    },
+    openEditModal(lot) {
+      this.isEditing = true;
+      this.form.id = lot.id;
+      this.form.name = lot.name;
+      this.form.location = lot.location;
+      this.form.pin_code = lot.pin_code;
+      this.form.price = lot.price;
+      this.form.spot_count = lot.total_spots;
+      this.modalInstance.show();
+    },
+    resetForm() {
+      this.form = {
+        id: null,
+        name: "",
+        location: "",
+        pin_code: "",
+        price: "",
+        spot_count: "",
+      };
+    },
+    async saveLot() {
+      try {
+        const payload = {
+          name: this.form.name,
+          location: this.form.location,
+          pin_code: this.form.pin_code,
+          price: this.form.price,
+          spot_count: this.form.spot_count,
+        };
+
+        let resp;
+        if (this.isEditing && this.form.id) {
+          resp = await axios.put(`/api/admin/lots/${this.form.id}`, payload);
+        } else {
+          resp = await axios.post("/api/admin/lots", payload);
+        }
+
+        if (resp.data && resp.data.success) {
+          this.info = resp.data.message || "Saved successfully.";
+          this.modalInstance.hide();
+          this.resetForm();
+          this.refreshLotsAndChart();
+        } else {
+          this.error = (resp.data && resp.data.message) || "Operation failed.";
+        }
+      } catch (err) {
+        console.error(err);
+        this.error = "Error while saving the lot.";
+      }
+    },
+    async deleteLot(lot) {
+      if (!confirm(`Delete lot "${lot.name}"? This cannot be undone.`)) return;
+
+      try {
+        const resp = await axios.delete(`/api/admin/lots/${lot.id}`);
+        if (resp.data && resp.data.success) {
+          this.info = resp.data.message || "Lot deleted.";
+          this.refreshLotsAndChart();
+        } else {
+          this.error = (resp.data && resp.data.message) || "Delete failed. Make sure all spots are empty.";
+        }
+      } catch (err) {
+        console.error(err);
+        this.error = "Error while deleting the lot. Make sure all spots are empty.";
+      }
+    },
+  },
+  mounted() {
+    this.loadLots();
+    this.loadUsers();
+    this.loadChart();
+    const modalEl = document.getElementById("lotModal");
+    this.modalInstance = new bootstrap.Modal(modalEl);
+  },
+}).mount("#admin-app");
+</script>
+
+</body>
+</html>
